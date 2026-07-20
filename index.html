@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="OfficeAI — Virtual Assistant for automating scheduling, reminders, documents and office tasks." />
+  <title>OfficeAI — Virtual Assistant</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons (CDN) -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+  <!-- Chart.js (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Day.js (CDN) for date formatting -->
+  <script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.10/dayjs.min.js"></script>
+
+  <link rel="stylesheet" href="style.css?v=14" />
+</head>
+<body>
+
+<div id="auth-screen" style="display:none;">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+      </svg>
+    </div>
+    <h2 id="authTitle">Welcome Back</h2>
+    <p class="auth-sub" id="authSub">Sign in to your OfficeAI workspace</p>
+    
+    <div id="authErrorMsg" class="auth-error" style="display:none;"></div>
+    
+    <form id="authForm" class="auth-form-layout">
+      <div class="form-field" id="nameField" style="display:none;">
+        <label>Full Name <span class="req">*</span></label>
+        <input type="text" id="authName" placeholder="Enter your full name" />
+      </div>
+      <div class="form-field">
+        <label>Email Address <span class="req">*</span></label>
+        <input type="email" id="authEmail" required placeholder="you@company.com" />
+      </div>
+      <div class="form-field">
+        <label>Password <span class="req">*</span></label>
+        <input type="password" id="authPass" required placeholder="••••••••" />
+      </div>
+      
+      <button type="submit" class="btn-primary auth-submit-btn" id="authSubmit">Sign In</button>
+    </form>
+    
+    <div class="auth-toggle">
+      <span id="authToggleText">Don't have an account?</span> 
+      <button type="button" class="btn-link" id="authToggleBtn">Sign Up</button>
+    </div>
+  </div>
+</div>
+
+<div id="app" style="display:none;">
+
+  <!-- ── SIDEBAR ── -->
+  <aside id="sidebar">
+    <div class="sb-brand">
+      <div class="sb-logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+        </svg>
+      </div>
+      <span class="sb-name">OfficeAI</span>
+    </div>
+
+    <nav class="sb-nav">
+      <button class="nav-item active" data-page="dashboard">
+        <i data-lucide="layout-dashboard" class="nav-icon"></i>
+        <span>Dashboard</span>
+      </button>
+      <button class="nav-item" data-page="tasks">
+        <i data-lucide="check-square" class="nav-icon"></i>
+        <span>Tasks</span>
+      </button>
+      <button class="nav-item" data-page="reminders">
+        <i data-lucide="bell" class="nav-icon"></i>
+        <span>Reminders</span>
+        <span class="nav-badge" id="reminderBadge">0</span>
+      </button>
+      <button class="nav-item" data-page="documents">
+        <i data-lucide="file-text" class="nav-icon"></i>
+        <span>Documents</span>
+      </button>
+      <button class="nav-item" data-page="assistant">
+        <i data-lucide="bot" class="nav-icon"></i>
+        <span>Assistant</span>
+      </button>
+      <button class="nav-item" data-page="analytics">
+        <i data-lucide="bar-chart-2" class="nav-icon"></i>
+        <span>Analytics</span>
+      </button>
+    </nav>
+
+    <div class="sb-footer">
+      <div class="sb-user">
+        <div class="sb-avatar" id="sidebarAvatar">AK</div>
+        <div class="sb-user-info">
+          <div class="sb-user-name" id="sidebarName">Anuj Kumar</div>
+          <div class="sb-user-role" id="sidebarRole">User</div>
+        </div>
+      </div>
+      <button class="nav-item" id="logoutBtn" style="margin-top:8px; color:var(--red);">
+        <i data-lucide="log-out" class="nav-icon" style="color:var(--red);"></i>
+        <span>Sign Out</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <div id="main">
+
+    <!-- Top Bar -->
+    <header id="topbar">
+      <div class="tb-left">
+        <button id="sidebarToggle" class="icon-btn" title="Toggle Sidebar">
+          <i data-lucide="menu"></i>
+        </button>
+        <div id="breadcrumb">Dashboard</div>
+      </div>
+      <div class="tb-right">
+        <div class="search-wrap">
+          <i data-lucide="search" class="search-icon"></i>
+          <input type="text" id="globalSearch" placeholder="Search…" autocomplete="off" />
+        </div>
+        <div id="liveClock"></div>
+        <button class="icon-btn notif-btn" id="notifBtn" title="Notifications">
+          <i data-lucide="bell"></i>
+          <div class="notif-dot" id="notifDot"></div>
+        </button>
+      </div>
+    </header>
+
+    <!-- Pages -->
+    <div id="content">
+
+      <!-- ── DASHBOARD ── -->
+      <section class="page active" id="page-dashboard">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title" id="dashboardTitle">Good morning, there 👋</h1>
+            <p class="page-sub">Here's your office overview for today.</p>
+          </div>
+          <button class="btn-primary" id="quickAddBtn">
+            <i data-lucide="plus"></i> Quick Add
+          </button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-top">
+              <span class="stat-label">Total Tasks</span>
+              <div class="stat-icon-wrap blue"><i data-lucide="check-square"></i></div>
+            </div>
+            <div class="stat-val" id="s-total">0</div>
+            <div class="stat-sub"><span id="s-done-inline">0</span> completed</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-top">
+              <span class="stat-label">Reminders</span>
+              <div class="stat-icon-wrap purple"><i data-lucide="bell"></i></div>
+            </div>
+            <div class="stat-val" id="s-reminders">0</div>
+            <div class="stat-sub">Active</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-top">
+              <span class="stat-label">Documents</span>
+              <div class="stat-icon-wrap green"><i data-lucide="file-text"></i></div>
+            </div>
+            <div class="stat-val" id="s-docs">0</div>
+            <div class="stat-sub">Logged</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-top">
+              <span class="stat-label">Completion</span>
+              <div class="stat-icon-wrap orange"><i data-lucide="trending-up"></i></div>
+            </div>
+            <div class="stat-val" id="s-pct">0%</div>
+            <div class="stat-sub">of tasks done</div>
+          </div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="card" id="card-today">
+            <div class="card-head">
+              <h2><i data-lucide="calendar-days"></i> Today's Tasks</h2>
+              <button class="btn-ghost" onclick="navigate('tasks')">View all</button>
+            </div>
+            <ul class="item-list" id="dashTasks"></ul>
+          </div>
+
+          <div class="card" id="card-reminders">
+            <div class="card-head">
+              <h2><i data-lucide="bell"></i> Reminders</h2>
+              <button class="btn-ghost" onclick="navigate('reminders')">View all</button>
+            </div>
+            <ul class="item-list" id="dashReminders"></ul>
+          </div>
+
+          <div class="card full-w" id="card-quick">
+            <div class="card-head">
+              <h2><i data-lucide="zap"></i> Quick Action</h2>
+            </div>
+            <div class="quick-row">
+              <input type="text" id="quickInput" placeholder='e.g. "Add task: Board meeting at 3pm" or "Remind me to send report"' />
+              <button class="btn-primary" id="quickSend"><i data-lucide="send"></i> Send</button>
+            </div>
+            <div id="quickFeed"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── TASKS ── -->
+      <section class="page" id="page-tasks">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Tasks</h1>
+            <p class="page-sub">Manage and track all your scheduled work.</p>
+          </div>
+          <button class="btn-primary" id="addTaskBtn">
+            <i data-lucide="plus"></i> New Task
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="table-toolbar">
+            <div class="filter-group">
+              <select id="filterStatus">
+                <option value="">All Status</option>
+                <option value="pending">Pending</option>
+                <option value="in-progress">In Progress</option>
+                <option value="done">Done</option>
+              </select>
+              <select id="filterPriority">
+                <option value="">All Priorities</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+            <div class="table-search-wrap">
+              <i data-lucide="search"></i>
+              <input type="text" id="taskSearch" placeholder="Search tasks…" />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th><input type="checkbox" id="selectAll" /></th>
+                  <th>Task</th>
+                  <th>Date / Time</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="taskTBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── REMINDERS ── -->
+      <section class="page" id="page-reminders">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Reminders</h1>
+            <p class="page-sub">Never miss a deadline or important event.</p>
+          </div>
+          <button class="btn-primary" id="addReminderBtn">
+            <i data-lucide="plus"></i> New Reminder
+          </button>
+        </div>
+        <div class="reminder-cards" id="reminderCards"></div>
+      </section>
+
+      <!-- ── DOCUMENTS ── -->
+      <section class="page" id="page-documents">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Documents</h1>
+            <p class="page-sub">Track and manage all office documents.</p>
+          </div>
+          <button class="btn-primary" id="addDocBtn">
+            <i data-lucide="plus"></i> Add Document
+          </button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Category</th>
+                  <th>Status</th>
+                  <th>Added</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="docTBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── ASSISTANT ── -->
+      <section class="page" id="page-assistant">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">AI Assistant</h1>
+            <p class="page-sub">Your intelligent office companion — manage tasks, reminders, and documents through conversation.</p>
+          </div>
+          <button class="btn-ghost" id="clearChatBtn">
+            <i data-lucide="trash-2"></i> Clear Chat
+          </button>
+        </div>
+        <div class="chat-box">
+          <div class="chat-header-bar">
+            <div class="cha-avatar"><i data-lucide="bot"></i></div>
+            <div class="cha-info">
+              <div class="cha-name">OfficeAI</div>
+              <div class="cha-status"><span class="cha-dot"></span> Online · Ready to help</div>
+            </div>
+          </div>
+          <div class="chat-msgs" id="chatMsgs"></div>
+          <div class="chat-suggestions" id="chatSuggestions">
+            <button class="sug-chip" data-cmd="What's my schedule today?">📅 Today's schedule</button>
+            <button class="sug-chip" data-cmd="Give me a summary">📊 Summary</button>
+            <button class="sug-chip" data-cmd="Add task: ">✅ Add task</button>
+            <button class="sug-chip" data-cmd="Remind me to ">🔔 Set reminder</button>
+            <button class="sug-chip" data-cmd="Help">❓ Help</button>
+          </div>
+          <div class="chat-input-bar">
+            <input type="text" id="chatInput" placeholder="Type a message…" autocomplete="off" />
+            <button class="btn-primary" id="chatSend">
+              <i data-lucide="send"></i>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── ANALYTICS ── -->
+      <section class="page" id="page-analytics">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Analytics</h1>
+            <p class="page-sub">Visual insights into your office productivity.</p>
+          </div>
+          <button class="btn-ghost" id="clearLogBtn">
+            <i data-lucide="trash-2"></i> Clear Log
+          </button>
+        </div>
+        <div class="analytics-grid">
+          <div class="card">
+            <div class="card-head"><h2><i data-lucide="pie-chart"></i> Completion Rate</h2></div>
+            <div class="chart-area">
+              <canvas id="donutChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2><i data-lucide="bar-chart-2"></i> Priority Breakdown</h2></div>
+            <div class="chart-area">
+              <canvas id="barChart"></canvas>
+            </div>
+          </div>
+          <div class="card full-w">
+            <div class="card-head"><h2><i data-lucide="activity"></i> Activity Log</h2></div>
+            <ul class="activity-list" id="activityList"></ul>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- /#content -->
+  </div><!-- /#main -->
+</div><!-- /#app -->
+
+<!-- ══════════ MODALS ══════════ -->
+
+<!-- Quick Add -->
+<div class="modal-overlay" id="m-quick">
+  <div class="modal">
+    <div class="modal-hd">
+      <h3>Quick Add</h3>
+      <button class="modal-x" data-close="m-quick"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-bd">
+      <p class="modal-hint">What would you like to create?</p>
+      <div class="qa-buttons">
+        <button class="qa-btn" onclick="closeModal('m-quick'); openModal('m-task')">
+          <i data-lucide="check-square"></i> New Task
+        </button>
+        <button class="qa-btn" onclick="closeModal('m-quick'); openModal('m-reminder')">
+          <i data-lucide="bell"></i> New Reminder
+        </button>
+        <button class="qa-btn" onclick="closeModal('m-quick'); openModal('m-doc')">
+          <i data-lucide="file-text"></i> New Document
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Task -->
+<div class="modal-overlay" id="m-task">
+  <div class="modal">
+    <div class="modal-hd">
+      <h3 id="taskModalTitle">New Task</h3>
+      <button class="modal-x" data-close="m-task"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-bd">
+      <input type="hidden" id="editTaskId" />
+      <div class="form-field">
+        <label>Title <span class="req">*</span></label>
+        <input type="text" id="fTaskTitle" placeholder="e.g. Team standup" />
+      </div>
+      <div class="form-field">
+        <label>Description</label>
+        <textarea id="fTaskDesc" rows="2" placeholder="Optional details…"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label>Date <span class="req">*</span></label>
+          <input type="date" id="fTaskDate" />
+        </div>
+        <div class="form-field">
+          <label>Time</label>
+          <input type="time" id="fTaskTime" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label>Priority</label>
+          <select id="fTaskPriority">
+            <option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Status</label>
+          <select id="fTaskStatus">
+            <option value="pending">Pending</option>
+            <option value="in-progress">In Progress</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn-ghost" data-close="m-task">Cancel</button>
+      <button class="btn-primary" id="saveTaskBtn">Save Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Reminder -->
+<div class="modal-overlay" id="m-reminder">
+  <div class="modal">
+    <div class="modal-hd">
+      <h3 id="remModalTitle">New Reminder</h3>
+      <button class="modal-x" data-close="m-reminder"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-bd">
+      <input type="hidden" id="editRemId" />
+      <div class="form-field">
+        <label>Title <span class="req">*</span></label>
+        <input type="text" id="fRemTitle" placeholder="e.g. Send weekly report" />
+      </div>
+      <div class="form-field">
+        <label>Note</label>
+        <textarea id="fRemNote" rows="2" placeholder="Optional notes…"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label>Date <span class="req">*</span></label>
+          <input type="date" id="fRemDate" />
+        </div>
+        <div class="form-field">
+          <label>Time</label>
+          <input type="time" id="fRemTime" />
+        </div>
+      </div>
+      <div class="form-field">
+        <label>Priority</label>
+        <select id="fRemPriority">
+          <option value="high">High</option>
+          <option value="medium" selected>Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn-ghost" data-close="m-reminder">Cancel</button>
+      <button class="btn-primary" id="saveReminderBtn">Save Reminder</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Document -->
+<div class="modal-overlay" id="m-doc">
+  <div class="modal">
+    <div class="modal-hd">
+      <h3 id="docModalTitle">New Document</h3>
+      <button class="modal-x" data-close="m-doc"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-bd">
+      <input type="hidden" id="editDocId" />
+      <div class="form-field">
+        <label>Title <span class="req">*</span></label>
+        <input type="text" id="fDocTitle" placeholder="e.g. Q1 Sales Report" />
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label>Category</label>
+          <select id="fDocCategory">
+            <option value="Report">Report</option>
+            <option value="Invoice">Invoice</option>
+            <option value="Proposal">Proposal</option>
+            <option value="Minutes">Meeting Minutes</option>
+            <option value="Policy">Policy</option>
+            <option value="Contract">Contract</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Status</label>
+          <select id="fDocStatus">
+            <option value="Draft">Draft</option>
+            <option value="Review">Under Review</option>
+            <option value="Final">Final</option>
+            <option value="Archived">Archived</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-field">
+        <label>Notes</label>
+        <textarea id="fDocNotes" rows="2" placeholder="Optional notes…"></textarea>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn-ghost" data-close="m-doc">Cancel</button>
+      <button class="btn-primary" id="saveDocBtn">Save Document</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Delete -->
+<div class="modal-overlay" id="m-confirm">
+  <div class="modal modal-sm">
+    <div class="modal-hd">
+      <h3>Confirm Delete</h3>
+      <button class="modal-x" data-close="m-confirm"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-bd">
+      <p id="confirmMsg">Are you sure you want to delete this item?</p>
+    </div>
+    <div class="modal-ft">
+      <button class="btn-ghost" data-close="m-confirm">Cancel</button>
+      <button class="btn-danger" id="confirmDeleteBtn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script src="app.js?v=14"></script>
+</body>
+</html>

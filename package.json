@@ -1,0 +1,12 @@
+{
+  "name": "office-ai",
+  "version": "1.0.0",
+  "description": "Virtual Assistant for Office Work",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
